@@ -2,57 +2,41 @@ package com.custom.blockdisguise.mixin;
 
 import com.custom.blockdisguise.client.ClientDisguiseCache;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.loading.FMLEnvironment;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-@Mixin(BlockBehaviour.BlockStateBase.class)
+@Mixin(Block.class)
 public abstract class BlockOcclusionMixin {
 
     @Unique
-    private static final ThreadLocal<Boolean> blockdisguise$IN_QUERY = ThreadLocal.withInitial(() -> false);
+    private static final ThreadLocal<Boolean> blockdisguise$IN_FACE_CHECK = ThreadLocal.withInitial(() -> false);
 
-    @Unique
-    private static BlockState blockdisguise$getSafeDisguise(BlockPos pos) {
-        if (pos == null || pos.equals(BlockPos.ZERO) || blockdisguise$IN_QUERY.get()) {
-            return null;
+    @Inject(method = "shouldRenderFace", at = @At("HEAD"), cancellable = true)
+    private static void onShouldRenderFace(
+            BlockState state,
+            BlockGetter level,
+            BlockPos pos,
+            Direction face,
+            BlockPos neighborPos,
+            CallbackInfoReturnable<Boolean> cir
+    ) {
+        if (blockdisguise$IN_FACE_CHECK.get() || neighborPos == null) {
+            return;
         }
-        if (FMLEnvironment.dist == Dist.CLIENT) {
-            return ClientDisguiseCache.getDisguise(pos);
-        }
-        return null;
-    }
 
-    @Inject(method = "isSolidRender", at = @At("HEAD"), cancellable = true)
-    private void onIsSolidRender(BlockGetter level, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
-        BlockState disguise = blockdisguise$getSafeDisguise(pos);
-        if (disguise != null) {
-            blockdisguise$IN_QUERY.set(true);
-            try {
-                cir.setReturnValue(disguise.isSolidRender(level, pos));
-            } finally {
-                blockdisguise$IN_QUERY.set(false);
-            }
-        }
-    }
-
-    @Inject(method = "getOcclusionShape", at = @At("HEAD"), cancellable = true)
-    private void onGetOcclusionShape(BlockGetter level, BlockPos pos, CallbackInfoReturnable<VoxelShape> cir) {
-        BlockState disguise = blockdisguise$getSafeDisguise(pos);
-        if (disguise != null) {
-            blockdisguise$IN_QUERY.set(true);
-            try {
-                cir.setReturnValue(disguise.getOcclusionShape(level, pos));
-            } finally {
-                blockdisguise$IN_QUERY.set(false);
+        // Check if the neighboring block blocking this face has a disguise
+        BlockState neighborDisguise = ClientDisguiseCache.getDisguise(neighborPos);
+        if (neighborDisguise != null) {
+            // If the disguise is a non-full or custom 3D model (like a desk/computer), always render the touching face
+            if (!neighborDisguise.canOcclude() || !neighborDisguise.isCollisionShapeFullBlock(level, neighborPos)) {
+                cir.setReturnValue(true);
             }
         }
     }
