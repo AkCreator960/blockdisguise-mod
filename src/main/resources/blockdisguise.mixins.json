@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.custom.blockdisguise.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "blockdisguise.refmap.json",
+  "mixins": [],
+  "client": [
+    "BlockRenderDispatcherMixin",
+    "BlockEntityRenderDispatcherMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

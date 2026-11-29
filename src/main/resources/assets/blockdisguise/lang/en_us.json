@@ -1,0 +1,9 @@
+{
+  "item.blockdisguise.disguiser": "Block Disguiser",
+  "message.blockdisguise.copied": "Copied block appearance: %s",
+  "message.blockdisguise.applied": "Applied disguise to block!",
+  "message.blockdisguise.cleared": "Cleared block disguise.",
+  "message.blockdisguise.empty": "No block copied! Shift + Right-Click a block first.",
+  "tooltip.blockdisguise.copied": "Copied: %s",
+  "tooltip.blockdisguise.instructions": "Shift+Right-Click to copy a block. Right-Click to disguise any block."
+}
