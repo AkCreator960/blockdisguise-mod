@@ -4,18 +4,13 @@ import com.custom.blockdisguise.data.DisguiseSavedData;
 import com.custom.blockdisguise.item.DisguiserItem;
 import com.custom.blockdisguise.network.ModNetworking;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -64,44 +59,17 @@ public class BlockDisguiseMod {
 
     private void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
         ItemStack stack = event.getItemStack();
-        if (!(stack.getItem() instanceof DisguiserItem)) {
+        if (!(stack.getItem() instanceof DisguiserItem disguiserItem)) {
             return;
         }
 
-        // Let Shift+Right-Click handle copying or clearing disguises normally
-        if (event.getEntity().isShiftKeyDown()) {
-            return;
-        }
+        // Route all right-clicks (both normal and Shift+Right-Click) directly to DisguiserItem
+        // so Crafting Tables, Chests, and Hologram Projectors never intercept the click
+        UseOnContext context = new UseOnContext(event.getEntity(), event.getHand(), event.getHitVec());
+        InteractionResult result = disguiserItem.useOn(context);
 
-        Level level = event.getLevel();
-        BlockPos pos = event.getPos();
-        CompoundTag tag = stack.getTag();
-
-        if (tag == null || !tag.contains("CopiedState")) {
-            if (!level.isClientSide) {
-                event.getEntity().displayClientMessage(
-                        Component.literal("Shift + Right-Click a block first to copy its texture!"), true
-                );
-            }
-            event.setCanceled(true);
-            event.setCancellationResult(InteractionResult.SUCCESS);
-            return;
-        }
-
-        if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
-            BlockState copiedState = NbtUtils.readBlockState(
-                    level.holderLookup(Registries.BLOCK),
-                    tag.getCompound("CopiedState")
-            );
-            DisguiseSavedData data = DisguiseSavedData.get(serverLevel);
-            data.setDisguise(pos, copiedState);
-            ModNetworking.sendDisguiseUpdate(serverLevel, pos, copiedState);
-            event.getEntity().displayClientMessage(Component.literal("Applied block disguise!"), true);
-        }
-
-        // Cancel the interaction so Crafting Tables, Chests, and Hologram Projectors don't open their GUI
         event.setCanceled(true);
-        event.setCancellationResult(InteractionResult.SUCCESS);
+        event.setCancellationResult(result);
     }
 
     private void onBlockBreak(BlockEvent.BreakEvent event) {
